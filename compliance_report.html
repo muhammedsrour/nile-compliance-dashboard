@@ -1,0 +1,735 @@
+<!-- Chosen Palette: Slate & Royal Blue (Professional, FinTech Trust) -->
+<!-- Application Structure Plan: 
+    The application is designed as an Executive Compliance Dashboard.
+    1. **Overview & Context**: High-level summary of the client, scope, and regulatory drivers. Acts as the landing page to ground the user.
+    2. **Governance & Stakeholders**: Interactive exploration of roles and interested parties to show the "Who" and "Why".
+    3. **Risk & Assets**: A dedicated section for the core analysis. Uses a dynamic Risk Heatmap (HTML Grid) and Asset Classification charts (Chart.js) to visualize exposure.
+    4. **Gap Analysis & Roadmap**: Interactive breakdown of the assessment findings. Users can filter gaps by impact/status to prioritize remediation.
+    This structure was chosen to move from high-level context -> specific people/structures -> detailed risk data -> actionable findings, mirroring a logical management decision flow.
+-->
+<!-- Visualization & Content Choices:
+    1. **Risk Heatmap**: HTML Grid Matrix. Goal: Organize risks by Likelihood/Impact. Interaction: Click cells to filter the risk list below. Justification: Standard industry representation of risk, easier to interact with than a scatter plot for categorical data.
+    2. **Asset Classification**: Chart.js Doughnut. Goal: Inform about the ratio of Critical vs Medium assets. Interaction: Hover for counts.
+    3. **Gap Status**: Chart.js Bar Chart. Goal: Compare Implementation levels. Interaction: Click bars to filter the detailed text list.
+    4. **Governance Structure**: Interactive Cards. Goal: Inform. Interaction: Hover/Click to reveal specific responsibilities.
+    5. **Scope Visualizer**: Toggled Lists. Goal: Distinctly separate In-Scope (CDE) from Out-of-Scope. 
+-->
+<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nile Finance Services - Compliance Assessment</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; color: #1e293b; }
+        .chart-container { 
+            position: relative; 
+            width: 100%; 
+            max-width: 600px; 
+            margin-left: auto; 
+            margin-right: auto; 
+            height: 300px;
+            max-height: 400px;
+        } 
+        @media (min-width: 768px) { .chart-container { height: 350px; } }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .nav-item.active {
+            background-color: #2563eb;
+            color: white;
+            font-weight: 600;
+        }
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .risk-cell { cursor: pointer; transition: all 0.2s; }
+        .risk-cell:hover { opacity: 0.8; transform: scale(1.02); }
+        .risk-cell.selected { border: 3px solid #1e293b; z-index: 10; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <div class="h-8 w-8 bg-blue-600 rounded-lg flex items-center justify-center mr-3">
+                        <span class="text-white font-bold text-lg">N</span>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-slate-800 tracking-tight">Nile Finance Services</h1>
+                        <p class="text-xs text-slate-500">Integrated ISMS & PCI DSS Compliance Assessment</p>
+                    </div>
+                </div>
+                <div class="hidden md:flex space-x-1">
+                    <span class="px-2 py-1 text-xs font-medium bg-green-100 text-green-800 rounded">ISO 27001:2022</span>
+                    <span class="px-2 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded">PCI DSS v4.0</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation -->
+    <nav class="bg-white border-b border-slate-200 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex space-x-4 overflow-x-auto py-2" id="nav-container">
+                <!-- Nav items injected by JS -->
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div id="content-area" class="space-y-6">
+            <!-- Content injected by JS -->
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-slate-800 text-slate-300 py-8 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="mb-2 font-medium">Confidential Assessment Report</p>
+            <p class="text-sm text-slate-500">Generated for Nile Finance Services | Day 1 Assessment</p>
+        </div>
+    </footer>
+
+    <!-- JavaScript Application Logic -->
+    <script>
+        // --- DATA STORE ---
+        const appData = {
+            overview: {
+                client: "Nile Finance Services",
+                industry: "Financial Technology (FinTech)",
+                services: [
+                    "Digital Wallet & Mobile Payment",
+                    "Consumer Lending",
+                    "Online Customer Portal",
+                    "Electronic Payment Gateway",
+                    "Card Payment Acceptance"
+                ],
+                drivers: [
+                    "Protection of Cardholder Data (CHD)",
+                    "PCI DSS v4.0 Compliance",
+                    "CBE Cybersecurity Framework",
+                    "Data Protection Law 151/2020"
+                ]
+            },
+            governance: {
+                roles: [
+                    { title: "Board Risk Committee", resp: "Strategic cybersecurity oversight" },
+                    { title: "CISO", resp: "Enterprise ISMS & PCI Governance" },
+                    { title: "IT Operations", resp: "Infrastructure & platform security" },
+                    { title: "Risk Management", resp: "Enterprise risk assessment" },
+                    { title: "Compliance Function", resp: "Regulatory & PCI assurance" },
+                    { title: "SOC", resp: "24/7 Threat monitoring" }
+                ],
+                stakeholders: [
+                    { name: "Customers", req: "Confidentiality & Availability", type: "External" },
+                    { name: "Payment Brands", req: "PCI DSS Compliance", type: "External" },
+                    { name: "Central Bank (CBE)", req: "Regulatory Reporting", type: "External" },
+                    { name: "Employees", req: "Secure Systems", type: "Internal" },
+                    { name: "Shareholders", req: "Asset Protection", type: "Internal" }
+                ]
+            },
+            assets: [
+                { name: "Payment Processing Platform", class: "Critical", pci: "In Scope (CDE)" },
+                { name: "Cardholder Database", class: "Critical", pci: "In Scope" },
+                { name: "Encryption/Key Management", class: "Critical", pci: "Mandatory Control" },
+                { name: "Cloud Payment Infra", class: "Critical", pci: "In Scope" },
+                { name: "CRM System", class: "Medium", pci: "Connected" },
+                { name: "Email Infrastructure", class: "Medium", pci: "Supporting" }
+            ],
+            risks: [
+                { title: "Cardholder Data Breach", like: "High", impact: "Critical", rating: "Extreme", desc: "Unauthorized access to CDE resulting in data exfiltration." },
+                { title: "Payment Gateway Compromise", like: "Medium", impact: "Critical", rating: "High", desc: "Attacker gaining control of payment processing flows." },
+                { title: "Transaction Outage", like: "Medium", impact: "High", rating: "High", desc: "Service unavailability disrupting financial operations." },
+                { title: "Insider Misuse", like: "Low", impact: "High", rating: "Medium", desc: "Privileged users abusing access rights." }
+            ],
+            gaps: [
+                { area: "Incident Response", status: "Partial", impact: "PCI Req 12", detail: "Requires formal PCI incident playbooks." },
+                { area: "Access Control", status: "Implemented", impact: "PCI Req 8", detail: "MFA enforcement & access reviews active." },
+                { area: "Asset Inventory", status: "Incomplete", impact: "PCI Req 2", detail: "Requires automated asset discovery." },
+                { area: "Security Awareness", status: "Limited", impact: "PCI Req 12", detail: "Needs PCI-focused training program." },
+                { area: "Network Segmentation", status: "Partial", impact: "PCI Req 1", detail: "Requires formal CDE segmentation validation." },
+                { area: "Encryption Controls", status: "Implemented", impact: "PCI Req 3", detail: "Key management lifecycle needed." }
+            ]
+        };
+
+        // --- STATE MANAGEMENT ---
+        let currentState = {
+            view: 'overview', // overview, governance, risk, gap
+            selectedRiskCell: null,
+            gapFilter: 'All'
+        };
+
+        // --- DOM ELEMENTS ---
+        const navContainer = document.getElementById('nav-container');
+        const contentArea = document.getElementById('content-area');
+
+        // --- NAVIGATION CONFIG ---
+        const views = [
+            { id: 'overview', label: 'Overview & Context' },
+            { id: 'governance', label: 'Governance & Scope' },
+            { id: 'risk', label: 'Risk & Assets' },
+            { id: 'gap', label: 'Gap Analysis' }
+        ];
+
+        // --- INITIALIZATION ---
+        function init() {
+            renderNav();
+            loadView('overview');
+        }
+
+        // --- CORE FUNCTIONS ---
+
+        function renderNav() {
+            navContainer.innerHTML = '';
+            views.forEach(view => {
+                const btn = document.createElement('button');
+                btn.className = `nav-item px-4 py-2 rounded-md text-sm font-medium transition-colors duration-200 whitespace-nowrap ${currentState.view === view.id ? 'active' : 'text-slate-600 hover:bg-slate-100'}`;
+                btn.textContent = view.label;
+                btn.onclick = () => loadView(view.id);
+                navContainer.appendChild(btn);
+            });
+        }
+
+        function loadView(viewId) {
+            currentState.view = viewId;
+            renderNav();
+            contentArea.innerHTML = ''; // Clear content
+            window.scrollTo(0,0);
+
+            // Create Intro Section wrapper
+            const introWrapper = document.createElement('div');
+            introWrapper.className = "bg-white p-6 rounded-xl shadow-sm border border-slate-200 mb-6";
+            
+            // Dispatch Render Logic
+            switch(viewId) {
+                case 'overview':
+                    introWrapper.innerHTML = `
+                        <h2 class="text-2xl font-bold text-slate-800 mb-2">Executive Summary</h2>
+                        <p class="text-slate-600 max-w-3xl">
+                            This assessment establishes the baseline security posture for Nile Finance Services. 
+                            It focuses on alignment with <strong>ISO 27001:2022</strong> and <strong>PCI DSS v4.0</strong> requirements 
+                            to support regulated FinTech operations and secure the Cardholder Data Environment (CDE).
+                        </p>
+                    `;
+                    contentArea.appendChild(introWrapper);
+                    renderOverview();
+                    break;
+                case 'governance':
+                    introWrapper.innerHTML = `
+                        <h2 class="text-2xl font-bold text-slate-800 mb-2">Governance & Scope Definition</h2>
+                        <p class="text-slate-600 max-w-3xl">
+                            Effective compliance requires defined roles and a clear understanding of the environment. 
+                            Explore the organizational context, responsible parties, and the defined boundaries of the ISMS and PCI scopes below.
+                        </p>
+                    `;
+                    contentArea.appendChild(introWrapper);
+                    renderGovernance();
+                    break;
+                case 'risk':
+                    introWrapper.innerHTML = `
+                        <h2 class="text-2xl font-bold text-slate-800 mb-2">Risk Assessment & Asset Intelligence</h2>
+                        <p class="text-slate-600 max-w-3xl">
+                            A risk-based approach is central to both ISO and PCI standards. 
+                            Interact with the Risk Matrix to identify critical threats to Nile Finance's assets and the Cardholder Data Environment.
+                        </p>
+                    `;
+                    contentArea.appendChild(introWrapper);
+                    renderRisk();
+                    break;
+                case 'gap':
+                    introWrapper.innerHTML = `
+                        <h2 class="text-2xl font-bold text-slate-800 mb-2">Gap Analysis & Remediation</h2>
+                        <p class="text-slate-600 max-w-3xl">
+                            This section benchmarks current controls against mandatory requirements. 
+                            Review the status of key control areas to prioritize immediate remediation efforts for Day 2 planning.
+                        </p>
+                    `;
+                    contentArea.appendChild(introWrapper);
+                    renderGap();
+                    break;
+            }
+        }
+
+        // --- VIEW RENDERERS ---
+
+        function renderOverview() {
+            const grid = document.createElement('div');
+            grid.className = "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6";
+
+            // Card 1: Company Profile
+            const profileCard = createCard("Company Profile", `
+                <div class="space-y-4">
+                    <p class="text-sm text-slate-500">Industry: <span class="font-semibold text-slate-700">${appData.overview.industry}</span></p>
+                    <div class="bg-blue-50 p-3 rounded-lg border border-blue-100">
+                        <h4 class="text-xs font-bold text-blue-700 uppercase tracking-wide mb-2">Core Services</h4>
+                        <ul class="space-y-1">
+                            ${appData.overview.services.map(s => `<li class="flex items-center text-sm text-blue-900"><span class="w-1.5 h-1.5 bg-blue-500 rounded-full mr-2"></span>${s}</li>`).join('')}
+                        </ul>
+                    </div>
+                </div>
+            `);
+
+            // Card 2: Regulatory Drivers
+            const driverCard = createCard("Compliance Drivers", `
+                <ul class="space-y-3">
+                    ${appData.overview.drivers.map(d => `
+                        <li class="flex items-start">
+                            <span class="text-green-500 mr-2">✓</span>
+                            <span class="text-sm text-slate-700">${d}</span>
+                        </li>
+                    `).join('')}
+                </ul>
+            `);
+
+            // Card 3: Assessment Deliverables (Dynamic)
+            const deliverables = ["Context & Reg Mapping", "Stakeholder Req Register", "ISMS & PCI Scope", "Risk Register", "Asset Inventory", "Gap Assessment Report"];
+            const delCard = createCard("Day 1 Deliverables", `
+                <div class="grid grid-cols-1 gap-2">
+                    ${deliverables.map(d => `
+                        <div class="flex items-center justify-between p-2 bg-slate-50 rounded border border-slate-100">
+                            <span class="text-xs font-medium text-slate-700">${d}</span>
+                            <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">Ready</span>
+                        </div>
+                    `).join('')}
+                </div>
+            `);
+
+            grid.appendChild(profileCard);
+            grid.appendChild(driverCard);
+            grid.appendChild(delCard);
+            contentArea.appendChild(grid);
+
+            // Chart Section
+            const chartSection = document.createElement('div');
+            chartSection.className = "bg-white p-6 rounded-xl shadow-sm border border-slate-200 mt-6";
+            chartSection.innerHTML = `<h3 class="text-lg font-bold text-slate-800 mb-4">External Threat Landscape</h3>`;
+            
+            const chartContainer = document.createElement('div');
+            chartContainer.className = "chart-container";
+            const canvas = document.createElement('canvas');
+            chartContainer.appendChild(canvas);
+            chartSection.appendChild(chartContainer);
+            contentArea.appendChild(chartSection);
+
+            // Dummy Threat Data for Visualization
+            new Chart(canvas, {
+                type: 'bar',
+                data: {
+                    labels: ['Card Skimming', 'Phishing/BEC', 'Ransomware', 'Insider Threats', 'API Exploits'],
+                    datasets: [{
+                        label: 'Threat Relevance (1-10)',
+                        data: [9, 8, 7, 6, 8],
+                        backgroundColor: '#3b82f6',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { label: (ctx) => `Priority: ${ctx.raw}/10` } }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, max: 10, title: { display: true, text: 'Likelihood/Impact Score' } }
+                    }
+                }
+            });
+        }
+
+        function renderGovernance() {
+            // Layout: 2 Columns
+            const container = document.createElement('div');
+            container.className = "grid grid-cols-1 lg:grid-cols-2 gap-8";
+
+            // Left: Stakeholders
+            const leftCol = document.createElement('div');
+            leftCol.innerHTML = `<h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center"><span class="bg-indigo-100 text-indigo-700 px-2 py-1 rounded text-xs mr-2">Context</span> Interested Parties</h3>`;
+            const stakeholderGrid = document.createElement('div');
+            stakeholderGrid.className = "space-y-3";
+            
+            appData.governance.stakeholders.forEach(s => {
+                const item = document.createElement('div');
+                item.className = "bg-white border border-slate-200 p-4 rounded-lg card-hover cursor-default transition-all duration-200 group";
+                item.innerHTML = `
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="font-semibold text-slate-800">${s.name}</span>
+                        <span class="text-xs px-2 py-0.5 rounded-full ${s.type === 'External' ? 'bg-amber-100 text-amber-800' : 'bg-purple-100 text-purple-800'}">${s.type}</span>
+                    </div>
+                    <div class="text-sm text-slate-500 group-hover:text-blue-600 transition-colors">
+                        Requirement: ${s.req}
+                    </div>
+                `;
+                stakeholderGrid.appendChild(item);
+            });
+            leftCol.appendChild(stakeholderGrid);
+
+            // Right: Governance Structure
+            const rightCol = document.createElement('div');
+            rightCol.innerHTML = `<h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center"><span class="bg-blue-100 text-blue-700 px-2 py-1 rounded text-xs mr-2">Internal</span> Governance Model</h3>`;
+            const roleList = document.createElement('div');
+            roleList.className = "bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden divide-y divide-slate-100";
+            
+            appData.governance.roles.forEach(r => {
+                roleList.innerHTML += `
+                    <div class="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between hover:bg-slate-50 transition-colors">
+                        <span class="font-medium text-slate-800 text-sm sm:w-1/3">${r.title}</span>
+                        <span class="text-sm text-slate-500 sm:w-2/3 sm:text-right border-l-0 sm:border-l sm:border-slate-100 sm:pl-4 mt-1 sm:mt-0">${r.resp}</span>
+                    </div>
+                `;
+            });
+            rightCol.appendChild(roleList);
+
+            container.appendChild(leftCol);
+            container.appendChild(rightCol);
+            contentArea.appendChild(container);
+
+            // Scope Definition Section
+            const scopeDiv = document.createElement('div');
+            scopeDiv.className = "mt-8 bg-slate-800 rounded-xl p-6 text-white shadow-lg";
+            scopeDiv.innerHTML = `
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
+                    <div>
+                        <h3 class="text-xl font-bold">Scope Definition</h3>
+                        <p class="text-slate-400 text-sm">Boundaries of the integrated ISMS & PCI DSS program</p>
+                    </div>
+                    <div class="mt-4 md:mt-0 flex space-x-2">
+                        <span class="flex items-center text-xs"><span class="w-3 h-3 bg-green-500 rounded-full mr-1"></span> In-Scope</span>
+                        <span class="flex items-center text-xs"><span class="w-3 h-3 bg-slate-500 rounded-full mr-1"></span> Out-of-Scope</span>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-slate-700/50 p-4 rounded-lg border border-slate-600">
+                        <h4 class="text-green-400 font-semibold mb-3 border-b border-slate-600 pb-2">In-Scope (CDE & Critical)</h4>
+                        <ul class="space-y-2 text-sm text-slate-200">
+                            <li>• Payment Processing Systems</li>
+                            <li>• Online Banking & Digital Wallets</li>
+                            <li>• Transaction Infrastructure</li>
+                            <li>• Cloud Service Providers (Payments)</li>
+                            <li>• Security Ops & IT Infra</li>
+                        </ul>
+                    </div>
+                    <div class="bg-slate-700/50 p-4 rounded-lg border border-slate-600 opacity-75">
+                        <h4 class="text-slate-400 font-semibold mb-3 border-b border-slate-600 pb-2">Out-of-Scope</h4>
+                        <ul class="space-y-2 text-sm text-slate-400">
+                            <li>• Non-automated Admin Functions</li>
+                            <li>• Unconnected Branch Operations</li>
+                            <li>• Isolated Corporate Systems</li>
+                        </ul>
+                    </div>
+                </div>
+            `;
+            contentArea.appendChild(scopeDiv);
+        }
+
+        function renderRisk() {
+            // Container
+            const container = document.createElement('div');
+            container.className = "grid grid-cols-1 xl:grid-cols-3 gap-6";
+
+            // 1. Asset Classification Chart
+            const assetCol = document.createElement('div');
+            assetCol.className = "xl:col-span-1 bg-white p-6 rounded-xl shadow-sm border border-slate-200";
+            assetCol.innerHTML = `<h3 class="font-bold text-slate-800 mb-2">Asset Classification</h3><p class="text-xs text-slate-500 mb-4">Distribution of Criticality</p>`;
+            
+            const chartDiv = document.createElement('div');
+            chartDiv.className = "chart-container h-64 mx-auto";
+            const canvas = document.createElement('canvas');
+            chartDiv.appendChild(canvas);
+            assetCol.appendChild(chartDiv);
+
+            // Asset List below chart
+            const assetList = document.createElement('div');
+            assetList.className = "mt-6 space-y-2 max-h-48 overflow-y-auto";
+            appData.assets.forEach(a => {
+                assetList.innerHTML += `
+                    <div class="flex justify-between items-center text-sm p-2 bg-slate-50 rounded">
+                        <span class="font-medium text-slate-700">${a.name}</span>
+                        <span class="text-xs ${a.class === 'Critical' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'} px-2 py-1 rounded">${a.class}</span>
+                    </div>
+                `;
+            });
+            assetCol.appendChild(assetList);
+
+            // 2. Risk Heatmap
+            const riskCol = document.createElement('div');
+            riskCol.className = "xl:col-span-2 flex flex-col gap-6";
+
+            // The Matrix
+            const matrixCard = document.createElement('div');
+            matrixCard.className = "bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex-grow";
+            matrixCard.innerHTML = `
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-slate-800">Risk Assessment Heatmap</h3>
+                    <span class="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded">Interactive: Click cells</span>
+                </div>
+                <div class="relative w-full max-w-lg mx-auto aspect-square">
+                    <!-- Y Label -->
+                    <div class="absolute -left-8 top-1/2 -translate-y-1/2 -rotate-90 text-xs font-bold text-slate-400 tracking-widest">LIKELIHOOD</div>
+                    <!-- X Label -->
+                    <div class="absolute bottom-[-2rem] left-1/2 -translate-x-1/2 text-xs font-bold text-slate-400 tracking-widest">IMPACT</div>
+
+                    <div class="grid grid-cols-3 grid-rows-3 gap-1 h-full w-full border-2 border-slate-200 bg-slate-100 p-1 rounded-lg">
+                        <!-- Row High Likelihood -->
+                        <div class="risk-cell bg-yellow-100 hover:bg-yellow-200 flex items-center justify-center rounded text-xs font-bold text-yellow-800" onclick="filterRisk('High', 'Low')">Med</div>
+                        <div class="risk-cell bg-orange-100 hover:bg-orange-200 flex items-center justify-center rounded text-xs font-bold text-orange-800" onclick="filterRisk('High', 'Medium')">High</div>
+                        <div class="risk-cell bg-red-100 hover:bg-red-200 flex items-center justify-center rounded text-xs font-bold text-red-800 ring-2 ring-red-300 z-10" onclick="filterRisk('High', 'Critical')">Extreme</div>
+
+                        <!-- Row Med Likelihood -->
+                        <div class="risk-cell bg-green-100 hover:bg-green-200 flex items-center justify-center rounded text-xs font-bold text-green-800" onclick="filterRisk('Medium', 'Low')">Low</div>
+                        <div class="risk-cell bg-yellow-100 hover:bg-yellow-200 flex items-center justify-center rounded text-xs font-bold text-yellow-800" onclick="filterRisk('Medium', 'Medium')">Med</div>
+                        <div class="risk-cell bg-orange-100 hover:bg-orange-200 flex items-center justify-center rounded text-xs font-bold text-orange-800 ring-2 ring-orange-300" onclick="filterRisk('Medium', 'Critical')">High</div>
+
+                        <!-- Row Low Likelihood -->
+                        <div class="risk-cell bg-green-50 hover:bg-green-100 flex items-center justify-center rounded text-xs font-bold text-green-700" onclick="filterRisk('Low', 'Low')">Low</div>
+                        <div class="risk-cell bg-green-100 hover:bg-green-200 flex items-center justify-center rounded text-xs font-bold text-green-800" onclick="filterRisk('Low', 'Medium')">Low</div>
+                        <div class="risk-cell bg-yellow-100 hover:bg-yellow-200 flex items-center justify-center rounded text-xs font-bold text-yellow-800" onclick="filterRisk('Low', 'Critical')">Med</div>
+                    </div>
+                </div>
+            `;
+            
+            // Risk Detail Container
+            const detailCard = document.createElement('div');
+            detailCard.id = "risk-details";
+            detailCard.className = "bg-slate-800 text-white p-6 rounded-xl shadow-lg mt-4";
+            detailCard.innerHTML = `<p class="text-slate-400 text-center italic">Select a heatmap cell or view top risks below.</p>`;
+
+            riskCol.appendChild(matrixCard);
+            riskCol.appendChild(detailCard);
+
+            container.appendChild(assetCol);
+            container.appendChild(riskCol);
+            contentArea.appendChild(container);
+
+            // Init Chart
+            const criticalCount = appData.assets.filter(a => a.class === 'Critical').length;
+            const mediumCount = appData.assets.filter(a => a.class === 'Medium').length;
+            
+            new Chart(canvas, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Critical (CDE)', 'Medium (Support)'],
+                    datasets: [{
+                        data: [criticalCount, mediumCount],
+                        backgroundColor: ['#dc2626', '#3b82f6'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, font: {size: 10} } } }
+                }
+            });
+
+            // Initial Risk Load
+            updateRiskDetails();
+        }
+
+        function filterRisk(likelihood, impact) {
+            // Find risks matching these coords broadly (simplification for UI)
+            // Logic: we map the appData.risks to these buckets manually for this demo logic
+            
+            const matches = appData.risks.filter(r => {
+                // Exact match logic
+                if (r.like === likelihood && r.impact === impact) return true;
+                // Loose match for demo if precise cell is empty
+                if (r.rating === 'Extreme' && likelihood === 'High' && impact === 'Critical') return true;
+                if (r.rating === 'High' && (likelihood === 'Medium' && impact === 'Critical')) return true;
+                if (r.rating === 'High' && (likelihood === 'Medium' && impact === 'High')) return true;
+                return false;
+            });
+
+            const details = document.getElementById('risk-details');
+            if (matches.length > 0) {
+                details.innerHTML = `
+                    <h4 class="text-lg font-bold text-white mb-3 border-b border-slate-700 pb-2">Selected Risk Profile</h4>
+                    <div class="space-y-3">
+                        ${matches.map(r => `
+                            <div class="bg-slate-700/50 p-3 rounded border-l-4 ${getRatingColor(r.rating)}">
+                                <div class="flex justify-between items-start">
+                                    <span class="font-bold text-sm">${r.title}</span>
+                                    <span class="text-xs uppercase tracking-wider opacity-75">${r.rating}</span>
+                                </div>
+                                <p class="text-xs text-slate-300 mt-1">${r.desc}</p>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            } else {
+                details.innerHTML = `
+                    <h4 class="text-lg font-bold text-white mb-2">No specific risks mapped to this cell.</h4>
+                    <p class="text-sm text-slate-400">Try selecting High Impact or Critical areas (Top Right).</p>
+                `;
+            }
+        }
+
+        function updateRiskDetails() {
+            // Show all high/extreme by default
+            const highRisks = appData.risks.filter(r => r.rating === 'High' || r.rating === 'Extreme');
+            const details = document.getElementById('risk-details');
+            details.innerHTML = `
+                <h4 class="text-lg font-bold text-white mb-3 border-b border-slate-700 pb-2">Top Enterprise Risks</h4>
+                <div class="space-y-3">
+                    ${highRisks.map(r => `
+                        <div class="bg-slate-700/50 p-3 rounded border-l-4 ${getRatingColor(r.rating)}">
+                            <div class="flex justify-between items-start">
+                                <span class="font-bold text-sm">${r.title}</span>
+                                <span class="text-xs uppercase tracking-wider opacity-75">${r.rating}</span>
+                            </div>
+                            <p class="text-xs text-slate-300 mt-1">${r.desc}</p>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function getRatingColor(rating) {
+            if (rating === 'Extreme') return 'border-red-500 bg-red-900/10';
+            if (rating === 'High') return 'border-orange-500 bg-orange-900/10';
+            if (rating === 'Medium') return 'border-yellow-500 bg-yellow-900/10';
+            return 'border-green-500';
+        }
+
+        function renderGap() {
+            // Layout: Chart Top, Filterable List Bottom
+            const container = document.createElement('div');
+            container.className = "flex flex-col space-y-8";
+
+            // Chart Section
+            const chartRow = document.createElement('div');
+            chartRow.className = "bg-white p-6 rounded-xl shadow-sm border border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-6 items-center";
+            
+            // Text Summary
+            const statsDiv = document.createElement('div');
+            statsDiv.className = "md:col-span-1 space-y-4";
+            statsDiv.innerHTML = `
+                <h3 class="font-bold text-slate-800 text-xl">Assessment Status</h3>
+                <p class="text-sm text-slate-500">Overview of controls assessed against PCI DSS v4.0 and ISO 27001 requirements.</p>
+                <div class="flex flex-col gap-2 mt-4">
+                    <button onclick="filterGaps('All')" class="text-left px-3 py-2 rounded bg-slate-100 hover:bg-slate-200 text-sm font-medium transition text-slate-700">Show All</button>
+                    <button onclick="filterGaps('Partial')" class="text-left px-3 py-2 rounded bg-yellow-50 hover:bg-yellow-100 text-sm font-medium transition text-yellow-800 border border-yellow-200">⚠ Partial Implementation</button>
+                    <button onclick="filterGaps('Incomplete')" class="text-left px-3 py-2 rounded bg-red-50 hover:bg-red-100 text-sm font-medium transition text-red-800 border border-red-200">✕ Incomplete / Missing</button>
+                </div>
+            `;
+
+            // Chart
+            const chartDiv = document.createElement('div');
+            chartDiv.className = "md:col-span-2 chart-container h-64";
+            const canvas = document.createElement('canvas');
+            chartDiv.appendChild(canvas);
+            
+            chartRow.appendChild(statsDiv);
+            chartRow.appendChild(chartDiv);
+            container.appendChild(chartRow);
+
+            // List Section
+            const listSection = document.createElement('div');
+            listSection.id = "gap-list";
+            listSection.className = "grid grid-cols-1 md:grid-cols-2 gap-4";
+            container.appendChild(listSection);
+
+            contentArea.appendChild(container);
+
+            // Chart Data Calc
+            const counts = { Implemented: 0, Partial: 0, Incomplete: 0, Limited: 0 };
+            appData.gaps.forEach(g => counts[g.status] = (counts[g.status] || 0) + 1);
+
+            new Chart(canvas, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(counts),
+                    datasets: [{
+                        label: 'Control Count',
+                        data: Object.values(counts),
+                        backgroundColor: ['#22c55e', '#eab308', '#ef4444', '#f97316'],
+                        borderRadius: 6,
+                        barThickness: 40
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    plugins: { legend: { display: false } },
+                    scales: { x: { beginAtZero: true, ticks: { precision: 0 } } },
+                    onClick: (e, elements) => {
+                        if(elements.length > 0) {
+                            const index = elements[0].index;
+                            const status = Object.keys(counts)[index];
+                            filterGaps(status);
+                        }
+                    }
+                }
+            });
+
+            filterGaps('All');
+        }
+
+        function filterGaps(filter) {
+            const list = document.getElementById('gap-list');
+            list.innerHTML = '';
+            
+            const filtered = filter === 'All' ? appData.gaps : appData.gaps.filter(g => g.status === filter);
+
+            filtered.forEach(g => {
+                let borderClass = 'border-l-4 border-slate-300';
+                let bgClass = 'bg-white';
+                if(g.status === 'Implemented') { borderClass = 'border-l-4 border-green-500'; }
+                else if(g.status === 'Partial') { borderClass = 'border-l-4 border-yellow-500'; }
+                else { borderClass = 'border-l-4 border-red-500'; }
+
+                const item = document.createElement('div');
+                item.className = `${bgClass} p-4 rounded shadow-sm border border-slate-200 ${borderClass} transition-all hover:shadow-md`;
+                item.innerHTML = `
+                    <div class="flex justify-between items-start mb-2">
+                        <h4 class="font-bold text-slate-800">${g.area}</h4>
+                        <span class="text-xs font-mono bg-slate-100 px-2 py-1 rounded text-slate-600">${g.impact}</span>
+                    </div>
+                    <p class="text-sm text-slate-600 mb-2">${g.detail}</p>
+                    <div class="flex items-center">
+                        <span class="text-xs font-bold uppercase tracking-wide ${getStatusTextColor(g.status)}">${g.status}</span>
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function getStatusTextColor(status) {
+            if(status === 'Implemented') return 'text-green-600';
+            if(status === 'Partial') return 'text-yellow-600';
+            return 'text-red-600';
+        }
+
+        function createCard(title, contentHTML) {
+            const div = document.createElement('div');
+            div.className = "bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col h-full";
+            div.innerHTML = `
+                <h3 class="text-lg font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100">${title}</h3>
+                <div class="flex-grow">${contentHTML}</div>
+            `;
+            return div;
+        }
+
+        // Start App
+        window.addEventListener('DOMContentLoaded', init);
+
+    </script>
+</body>
+</html>
+
